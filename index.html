@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>레인 피하기 · 미니 게임</title>
+<style>
+  :root { --bg:#0f1624; --panel:#1a2338; --ink:#e8edf7; --muted:#b9c4d8; --accent:#f5c451; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; overflow-x:hidden; }
+  body { min-height:100vh; }
+  .wrap { max-width:1100px; margin:0 auto; padding:16px 20px 24px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 12px; font-size:15px; }
+  .layout { display:grid; grid-template-columns: minmax(0,1fr) 300px; gap:16px; align-items:start; }
+  .board-box { background:var(--panel); border-radius:12px; padding:12px; }
+  canvas { display:block; width:100%; height:auto; max-height:62vh; aspect-ratio:3/4; background:#0b1020; border-radius:8px; }
+  .panel { background:var(--panel); border-radius:12px; padding:14px 16px; }
+  .panel h2 { font-size:17px; margin:0 0 8px; }
+  .panel ul { margin:0; padding-left:18px; color:var(--muted); font-size:15px; line-height:1.55; }
+  .state { font-size:18px; margin:0 0 10px; }
+  .state strong { color:var(--accent); }
+  .msg { min-height:24px; font-size:16px; margin:8px 0 0; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  button { font:inherit; font-size:16px; padding:10px 14px; border-radius:8px; border:2px solid var(--accent); background:transparent; color:var(--ink); cursor:pointer; min-height:44px; }
+  button:hover { background:#2a3550; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .lanebtns button { min-width:72px; }
+  kbd { background:#0b1020; border:1px solid #3a4766; border-radius:4px; padding:1px 6px; color:var(--ink); }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } canvas { max-height:none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>레인 피하기</h1>
+  <p class="sub">떨어지는 블록을 피해 1단계부터 5단계까지 버티면 성공, 블록에 닿으면 실패입니다.</p>
+
+  <div class="layout">
+    <section class="board-box" aria-label="게임 화면">
+      <canvas id="game" width="300" height="400" role="img" aria-label="게임 화면. 파란 상자가 플레이어이고 빨간 블록을 피하세요."></canvas>
+      <p class="msg" id="msg" role="status" aria-live="polite">시작 버튼을 누르거나 Enter를 누르세요.</p>
+      <div class="btns lanebtns" role="group" aria-label="이동 버튼">
+        <button type="button" id="left">← 왼쪽</button>
+        <button type="button" id="right">오른쪽 →</button>
+        <button type="button" id="restart">시작 / 다시 시작</button>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="규칙과 상태">
+      <p class="state" id="state">상태: <strong>대기</strong></p>
+      <h2>규칙</h2>
+      <ul>
+        <li>화면은 3개의 칸으로 나뉩니다.</li>
+        <li>블록이 내 칸으로 떨어지면 실패합니다.</li>
+        <li>각 단계의 시간을 버티면 다음 단계로 올라갑니다.</li>
+        <li>단계가 올라갈수록 블록이 빨라지고 자주 떨어집니다.</li>
+        <li>5단계를 모두 버티면 성공입니다.</li>
+        <li>실패 또는 성공 뒤 다시 시작하면 1단계부터 다시 시작합니다.</li>
+      </ul>
+      <h2 style="margin-top:12px">조작</h2>
+      <ul>
+        <li><kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>A</kbd> <kbd>D</kbd>: 한 번 누를 때 한 칸 이동</li>
+        <li><kbd>Enter</kbd>: 시작 또는 다시 시작</li>
+        <li>화면의 버튼으로도 같은 조작이 됩니다.</li>
+      </ul>
+    </aside>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ----- 단계별 설정 (단계: 제한 시간(초), 낙하 속도(픽셀/초), 블록 생성 간격(초)) -----
+  var LANES = 3;
+  var LEVELS = [
+    { seconds: 15, speed: 150, spawn: 1.0 },
+    { seconds: 15, speed: 180, spawn: 0.9 },
+    { seconds: 15, speed: 210, spawn: 0.8 },
+    { seconds: 15, speed: 240, spawn: 0.7 },
+    { seconds: 15, speed: 270, spawn: 0.6 }
+  ];
+  var BLOCK_H = 40;
+  var PLAYER_Y_RATIO = 0.85;
+
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  var laneW = W / LANES;
+
+  var stateEl = document.getElementById("state");
+  var msgEl = document.getElementById("msg");
+
+  var STATUS_LABEL = { ready: "대기", playing: "진행 중", won: "성공", lost: "실패" };
+
+  // 한 판의 상태 (재시작 시 모두 초기화)
+  var game;
+
+  function newGame() {
+    return {
+      status: "ready",       // ready | playing | won | lost
+      level: 0,              // 0 ~ 4 (화면에는 1 ~ 5단계로 표시)
+      lane: 1,               // 0, 1, 2
+      levelElapsed: 0,       // 현재 단계에서 흐른 시간
+      spawnTimer: 0,
+      blocks: [],            // {lane, y}
+      last: 0
+    };
+  }
+
+  function reset() {
+    game = newGame();
+    render();
+  }
+
+  function start() {
+    if (game.status === "playing") return;
+    game = newGame();
+    game.status = "playing";
+    game.last = performance.now();
+    msgEl.textContent = "1단계 시작! 블록을 피하세요.";
+  }
+
+  function finish(result) {
+    game.status = result;
+    if (result === "won") msgEl.textContent = "성공! 5단계를 모두 버텼습니다. 다시 시작하려면 버튼 또는 Enter를 누르세요.";
+    if (result === "lost") msgEl.textContent = (game.level + 1) + "단계에서 실패! 블록에 닿았습니다. 다시 시작하려면 버튼 또는 Enter를 누르세요.";
+    render();
+  }
+
+  // 조작 한 번 = 칸 한 번 이동 (한 번의 입력 이벤트당 한 번만 반영)
+  function move(dir) {
+    if (game.status !== "playing") return;
+    var next = game.lane + dir;
+    if (next < 0 || next >= LANES) return;
+    game.lane = next;
+    render();
+  }
+
+  function spawn() {
+    game.blocks.push({ lane: Math.floor(Math.random() * LANES), y: -BLOCK_H });
+  }
+
+  function levelUp() {
+    game.level += 1;
+    game.levelElapsed = 0;
+    game.spawnTimer = 0;
+    game.blocks = [];
+    msgEl.textContent = (game.level + 1) + "단계 시작!";
+  }
+
+  function update(dt) {
+    var cfg = LEVELS[game.level];
+    game.levelElapsed += dt;
+    game.spawnTimer += dt;
+    if (game.spawnTimer >= cfg.spawn) {
+      game.spawnTimer -= cfg.spawn;
+      spawn();
+    }
+    var playerY = H * PLAYER_Y_RATIO;
+    for (var i = game.blocks.length - 1; i >= 0; i--) {
+      var b = game.blocks[i];
+      b.y += cfg.speed * dt;
+      var hitY = b.y + BLOCK_H > playerY - 20 && b.y < playerY + 20;
+      if (hitY && b.lane === game.lane) {
+        finish("lost");
+        return;
+      }
+      if (b.y > H) game.blocks.splice(i, 1);
+    }
+    if (game.levelElapsed >= cfg.seconds) {
+      if (game.level + 1 >= LEVELS.length) {
+        finish("won");
+      } else {
+        levelUp();
+      }
+    }
+  }
+
+  function render() {
+    ctx.fillStyle = "#0b1020";
+    ctx.fillRect(0, 0, W, H);
+
+    // 칸 구분선
+    ctx.strokeStyle = "#263150";
+    ctx.lineWidth = 2;
+    for (var l = 1; l < LANES; l++) {
+      ctx.beginPath();
+      ctx.moveTo(l * laneW, 0);
+      ctx.lineTo(l * laneW, H);
+      ctx.stroke();
+    }
+
+    // 블록
+    ctx.fillStyle = "#ff6b6b";
+    game.blocks.forEach(function (b) {
+      ctx.fillRect(b.lane * laneW + 10, b.y, laneW - 20, BLOCK_H);
+    });
+
+    // 플레이어
+    var px = game.lane * laneW + laneW / 2;
+    var py = H * PLAYER_Y_RATIO;
+    ctx.fillStyle = "#5aa9ff";
+    ctx.fillRect(px - 26, py - 16, 52, 32);
+
+    // 상태 문구 (단계, 남은 시간)
+    var cfg = LEVELS[game.level];
+    var remain = Math.max(0, cfg.seconds - game.levelElapsed);
+    stateEl.innerHTML = "상태: <strong>" + STATUS_LABEL[game.status] + "</strong> · 단계 <strong>" + (game.level + 1) + "/" + LEVELS.length + "</strong> · 남은 시간 <strong>" + remain.toFixed(1) + "</strong>초";
+    if (game.status === "ready") msgEl.textContent = msgEl.textContent || "시작 버튼을 누르거나 Enter를 누르세요.";
+  }
+
+  function frame(now) {
+    if (game.status === "playing") {
+      var dt = Math.min((now - game.last) / 1000, 0.05);
+      game.last = now;
+      update(dt);
+      render();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ----- 입력 -----
+  document.addEventListener("keydown", function (e) {
+    if (e.repeat) return;               // 누르고 있을 때 반복 입력은 무시
+    var k = e.key;
+    if (k === "ArrowLeft" || k === "a" || k === "A") { move(-1); e.preventDefault(); }
+    else if (k === "ArrowRight" || k === "d" || k === "D") { move(1); e.preventDefault(); }
+    else if (k === "Enter") { restartOrStart(); e.preventDefault(); }
+  });
+
+  function restartOrStart() {
+    reset();
+    start();
+    render();
+  }
+
+  document.getElementById("left").addEventListener("click", function () { move(-1); });
+  document.getElementById("right").addEventListener("click", function () { move(1); });
+  document.getElementById("restart").addEventListener("click", restartOrStart);
+
+  reset();
+  requestAnimationFrame(frame);
+  window.addEventListener("resize", render);
+})();
+</script>
+</body>
+</html>
