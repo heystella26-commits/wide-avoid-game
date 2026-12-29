@@ -135,7 +135,7 @@
   var STATUS_LABEL = { ready: "대기", playing: "진행 중", paused: "일시정지", won: "성공", lost: "실패" };
 
   // ----- 그림 자산 (assets 폴더의 이미지) -----
-  var IMG = { bg: null, cat: null, block: null };
+  var IMG = { bg: null, cat: null, block: null, title: null };
   // 원격 주소(저장소 main 브랜치)를 먼저 쓰고, 실패하면 같은 폴더의 assets 파일을 씁니다.
   var REMOTE = "https://raw.githubusercontent.com/heystella26-commits/wide-avoid-game/main/assets/";
   function loadImg(file, key) {
@@ -151,6 +151,7 @@
   loadImg("bg.jpg", "bg");
   loadImg("cat.png", "cat");
   loadImg("block.png", "block");
+  loadImg("title.jpg", "title");   // 타이틀 화면 전체 그림 (대기 상태에서만 사용)
 
   // ----- 저장 데이터 (보존 대상: 최고 기록, 설정) -----
   function defaultSave() {
@@ -337,7 +338,22 @@
   }
 
   function render() {
-    // 배경
+    // 타이틀 화면(대기 상태): 타이틀 그림을 캔버스에 꽉 차게(비율 유지, 가운데 잘림)
+    if (game.status === "ready" && IMG.title) {
+      var s = Math.max(W / IMG.title.naturalWidth, H / IMG.title.naturalHeight);
+      var dw = IMG.title.naturalWidth * s, dh = IMG.title.naturalHeight * s;
+      ctx.drawImage(IMG.title, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      canvas.dataset.lane = String(game.lane);
+      canvas.dataset.status = game.status;
+      canvas.dataset.blocks = "[]";
+      stateEl.innerHTML = "상태: <strong>대기</strong> · 단계 <strong>1/" + LEVELS.length + "</strong> · 남은 시간 <strong>" + LEVELS[0].seconds.toFixed(1) + "</strong>초";
+      bestEl.innerHTML = "최고 기록: <strong>" + save.best.cleared + "/" + LEVELS.length + "</strong> 단계 클리어";
+      pauseBtn.textContent = "일시정지";
+      if (!msgEl.textContent) msgEl.textContent = "TAP TO START 버튼이나 Enter를 누르세요.";
+      return;
+    }
+
+    // 배경 (게임 진행 중)
     if (IMG.bg) ctx.drawImage(IMG.bg, 0, 0, W, H);
     else { ctx.fillStyle = "#c9d8ff"; ctx.fillRect(0, 0, W, H); }
 
@@ -426,6 +442,8 @@
   document.getElementById("right").addEventListener("click", function () { move(1); });
   pauseBtn.addEventListener("click", togglePause);
   startBtn.addEventListener("click", restartOrStart);
+  // 타이틀 화면을 아무 곳이나 누르면 시작
+  canvas.addEventListener("click", function () { if (game.status === "ready") restartOrStart(); });
 
   muteEl.addEventListener("change", function () {
     save.opts.mute = muteEl.checked;
