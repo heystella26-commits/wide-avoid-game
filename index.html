@@ -3,52 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>레인 피하기 · 미니 게임</title>
+<title>Block Dodge! · 레인 피하기</title>
 <style>
-  :root { --bg:#0f1624; --panel:#1a2338; --ink:#e8edf7; --muted:#b9c4d8; --accent:#f5c451; }
+  :root { --ink:#3b2a6b; --muted:#5f5088; --line:#8f7ddc; --deep:#5b4ab0; --accent:#ffd86b; }
   * { box-sizing: border-box; }
-  html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; overflow-x:hidden; }
-  body { min-height:100vh; }
-  .wrap { max-width:1100px; margin:0 auto; padding:16px 20px 24px; }
-  h1 { font-size:24px; margin:0 0 4px; }
-  .sub { color:var(--muted); margin:0 0 12px; font-size:15px; }
+  html, body { margin:0; padding:0; color:var(--ink); font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; overflow-x:hidden; }
+  body { min-height:100vh; background: linear-gradient(180deg, #b9c8ff 0%, #d9ccff 55%, #f1e9ff 100%); }
+  .wrap { max-width:1100px; margin:0 auto; padding:14px 20px 24px; }
+  header { text-align:center; margin-bottom:10px; }
+  .logo { margin:0; font-family: "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif; font-size:44px; line-height:1.05; font-weight:900; letter-spacing:1px;
+    background: linear-gradient(180deg, #ffffff 0%, #d9ccff 45%, #8f7ddc 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow: none; filter: drop-shadow(0 3px 0 #5b4ab0) drop-shadow(0 6px 10px rgba(91,74,176,.35)); }
+  .sub { margin:6px 0 0; color:var(--muted); font-size:15px; }
   .layout { display:grid; grid-template-columns: minmax(0,1fr) 300px; gap:16px; align-items:start; }
-  .board-box { background:var(--panel); border-radius:12px; padding:12px; }
-  canvas { display:block; width:100%; height:auto; max-height:62vh; aspect-ratio:3/4; background:#0b1020; border-radius:8px; }
-  .panel { background:var(--panel); border-radius:12px; padding:14px 16px; }
-  .panel h2 { font-size:17px; margin:0 0 8px; }
+  .board-box { background: rgba(255,255,255,.55); border:4px solid #fff; box-shadow: 0 0 0 3px var(--line), 0 10px 24px rgba(91,74,176,.25); border-radius:22px; padding:12px; }
+  canvas { display:block; width:100%; height:auto; max-height:60vh; aspect-ratio:3/4; border-radius:14px; border:3px solid #fff; }
+  canvas.shake { animation: shake 0.4s linear 1; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .panel { background: rgba(255,255,255,.72); border:3px solid #fff; box-shadow: 0 0 0 3px var(--line), 0 10px 24px rgba(91,74,176,.2); border-radius:22px; padding:14px 16px; }
+  .panel h2 { font-size:17px; margin:12px 0 6px; color:var(--deep); }
+  .panel h2:first-of-type { margin-top:0; }
   .panel ul { margin:0; padding-left:18px; color:var(--muted); font-size:15px; line-height:1.55; }
-  .state { font-size:18px; margin:0 0 10px; }
-  .state strong { color:var(--accent); }
-  .msg { min-height:24px; font-size:16px; margin:8px 0 0; }
+  .hud { display:flex; gap:8px; margin:0 0 10px; flex-wrap:wrap; }
+  .chip { background: linear-gradient(180deg,#ffffff,#e9e1ff); border:3px solid var(--line); border-radius:14px; padding:6px 12px; font-size:15px; color:var(--ink); min-width:0; }
+  .chip strong { color:var(--deep); font-size:18px; }
+  .chip.wide { flex:1 1 100%; }
+  .msg { min-height:24px; font-size:16px; margin:10px 0 0; color:var(--ink); font-weight:700; }
   .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-  button { font:inherit; font-size:16px; padding:10px 14px; border-radius:8px; border:2px solid var(--accent); background:transparent; color:var(--ink); cursor:pointer; min-height:44px; }
-  button:hover { background:#2a3550; }
-  button:focus-visible { outline:3px solid #fff; outline-offset:2px; }
-  .lanebtns button { min-width:72px; }
-  kbd { background:#0b1020; border:1px solid #3a4766; border-radius:4px; padding:1px 6px; color:var(--ink); }
-  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } canvas { max-height:none; } }
-  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+  button { font:inherit; font-size:16px; font-weight:800; padding:10px 16px; min-height:44px; border-radius:999px; cursor:pointer;
+    border:3px solid var(--deep); color:#fff; background: linear-gradient(180deg, #d6c9ff 0%, #9d8bf0 55%, #7d68dd 100%);
+    text-shadow: 0 1px 0 rgba(59,42,107,.5); box-shadow: 0 3px 0 var(--deep); }
+  button:hover { filter: brightness(1.06); }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--deep); }
+  button:focus-visible, input:focus-visible { outline:3px solid #fff; outline-offset:3px; box-shadow: 0 0 0 6px var(--deep); }
+  .lanebtns button { min-width:84px; }
+  .opts label { display:flex; align-items:center; gap:8px; font-size:15px; color:var(--ink); min-height:32px; }
+  .opts input { width:18px; height:18px; accent-color: var(--deep); }
+  kbd { background:#fff; border:2px solid var(--line); border-bottom-width:3px; border-radius:6px; padding:0 6px; color:var(--ink); font-weight:700; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } canvas { max-height:none; } .logo { font-size:36px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <main class="wrap">
-  <h1>레인 피하기</h1>
-  <p class="sub">떨어지는 블록을 피해 1단계부터 5단계까지 버티면 성공, 블록에 닿으면 실패입니다.</p>
+  <header>
+    <h1 class="logo">Block Dodge!</h1>
+    <p class="sub">레인 피하기 · 떨어지는 블록을 피해 1단계부터 5단계까지 버티면 성공, 블록에 닿으면 실패입니다.</p>
+  </header>
 
   <div class="layout">
     <section class="board-box" aria-label="게임 화면">
-      <canvas id="game" width="300" height="400" role="img" aria-label="게임 화면. 파란 상자가 플레이어이고 빨간 블록을 피하세요."></canvas>
-      <p class="msg" id="msg" role="status" aria-live="polite">시작 버튼을 누르거나 Enter를 누르세요.</p>
-      <div class="btns lanebtns" role="group" aria-label="이동 버튼">
+      <canvas id="game" width="300" height="400" role="img" aria-label="게임 화면. 고양이 캐릭터가 아래쪽 칸에 있고 블록을 피하세요."></canvas>
+      <p class="msg" id="msg" role="status" aria-live="polite">TAP TO START 버튼이나 Enter를 누르세요.</p>
+      <div class="btns lanebtns" role="group" aria-label="조작 버튼">
         <button type="button" id="left">← 왼쪽</button>
         <button type="button" id="right">오른쪽 →</button>
-        <button type="button" id="restart">시작 / 다시 시작</button>
+        <button type="button" id="pause">일시정지</button>
+        <button type="button" id="restart">TAP TO START</button>
       </div>
     </section>
 
     <aside class="panel" aria-label="규칙과 상태">
-      <p class="state" id="state">상태: <strong>대기</strong></p>
+      <div class="hud">
+        <div class="chip wide" id="state">상태: <strong>대기</strong></div>
+        <div class="chip wide" id="best">최고 기록: <strong>0/5</strong> 단계 클리어</div>
+      </div>
+
       <h2>규칙</h2>
       <ul>
         <li>화면은 3개의 칸으로 나뉩니다.</li>
@@ -58,12 +78,24 @@
         <li>5단계를 모두 버티면 성공입니다.</li>
         <li>실패 또는 성공 뒤 다시 시작하면 1단계부터 다시 시작합니다.</li>
       </ul>
-      <h2 style="margin-top:12px">조작</h2>
+
+      <h2>조작</h2>
       <ul>
         <li><kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>A</kbd> <kbd>D</kbd>: 한 번 누를 때 한 칸 이동</li>
+        <li><kbd>P</kbd>: 일시정지 또는 재개</li>
         <li><kbd>Enter</kbd>: 시작 또는 다시 시작</li>
         <li>화면의 버튼으로도 같은 조작이 됩니다.</li>
+        <li>창을 벗어나면 자동으로 일시정지합니다. 창으로 돌아온 뒤 재개를 눌러야 이어집니다.</li>
       </ul>
+
+      <h2>설정</h2>
+      <div class="opts">
+        <label><input type="checkbox" id="opt-mute"> 음소거 (실패 소리 끄기)</label>
+        <label><input type="checkbox" id="opt-motion"> 움직임 줄이기 (실패 흔들림 끄기)</label>
+      </div>
+      <div class="btns">
+        <button type="button" id="reset-save">저장 데이터 초기화</button>
+      </div>
     </aside>
   </div>
 </main>
@@ -72,7 +104,7 @@
 (function () {
   "use strict";
 
-  // ----- 단계별 설정 (단계: 제한 시간(초), 낙하 속도(픽셀/초), 블록 생성 간격(초)) -----
+  // ----- 설정값 -----
   var LANES = 3;
   var LEVELS = [
     { seconds: 15, speed: 150, spawn: 1.0 },
@@ -81,8 +113,11 @@
     { seconds: 15, speed: 240, spawn: 0.7 },
     { seconds: 15, speed: 270, spawn: 0.6 }
   ];
+  // 난이도 값 하나: 블록 생성 간격에 곱하는 배율 (1.0 = 기본, 작을수록 블록이 더 자주 떨어짐)
+  var SPAWN_SCALE = 1.0;
   var BLOCK_H = 40;
   var PLAYER_Y_RATIO = 0.85;
+  var STORE_KEY = "lane-dodge-save-v1";
 
   var canvas = document.getElementById("game");
   var ctx = canvas.getContext("2d");
@@ -91,25 +126,117 @@
 
   var stateEl = document.getElementById("state");
   var msgEl = document.getElementById("msg");
+  var bestEl = document.getElementById("best");
+  var pauseBtn = document.getElementById("pause");
+  var startBtn = document.getElementById("restart");
+  var muteEl = document.getElementById("opt-mute");
+  var motionEl = document.getElementById("opt-motion");
 
-  var STATUS_LABEL = { ready: "대기", playing: "진행 중", won: "성공", lost: "실패" };
+  var STATUS_LABEL = { ready: "대기", playing: "진행 중", paused: "일시정지", won: "성공", lost: "실패" };
 
-  // 한 판의 상태 (재시작 시 모두 초기화)
+  // ----- 그림 자산 (assets 폴더의 이미지) -----
+  var IMG = { bg: null, cat: null, block: null };
+  // 원격 주소(저장소 main 브랜치)를 먼저 쓰고, 실패하면 같은 폴더의 assets 파일을 씁니다.
+  var REMOTE = "https://raw.githubusercontent.com/heystella26-commits/wide-avoid-game/main/assets/";
+  function loadImg(file, key) {
+    var im = new Image();
+    im.onload = function () { IMG[key] = im; render(); };
+    im.onerror = function () {
+      if (im.dataset.fallback) return;
+      im.dataset.fallback = "1";
+      im.src = "assets/" + file;
+    };
+    im.src = REMOTE + file;
+  }
+  loadImg("bg.jpg", "bg");
+  loadImg("cat.png", "cat");
+  loadImg("block.png", "block");
+
+  // ----- 저장 데이터 (보존 대상: 최고 기록, 설정) -----
+  function defaultSave() {
+    return { v: 1, best: { cleared: 0 }, opts: { mute: false, reduceMotion: false } };
+  }
+
+  function loadSave() {
+    var raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return defaultSave(); }
+    if (raw === null) return defaultSave();               // 빈 저장값: 기본값으로 시작
+    var d = null;
+    try { d = JSON.parse(raw); } catch (e) { d = null; }   // 손상된 JSON
+    if (!d || typeof d !== "object" || d.v !== 1) {         // 형식이 틀리면 기본값으로 복구
+      return defaultSave();
+    }
+    var s = defaultSave();
+    if (d.best && typeof d.best === "object" && Number.isInteger(d.best.cleared) &&
+        d.best.cleared >= 0 && d.best.cleared <= LEVELS.length) {
+      s.best.cleared = d.best.cleared;
+    }
+    if (d.opts && typeof d.opts === "object") {
+      if (typeof d.opts.mute === "boolean") s.opts.mute = d.opts.mute;
+      if (typeof d.opts.reduceMotion === "boolean") s.opts.reduceMotion = d.opts.reduceMotion;
+    }
+    return s;
+  }
+
+  var save = loadSave();
+
+  function saveNow() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) {}
+  }
+
+  // ----- 효과 (실패 이벤트에서만 실행) -----
+  var audioCtx = null, activeOsc = null;
+
+  function beep() {
+    if (save.opts.mute) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      g.gain.value = 0.08;
+      o.frequency.value = 220;
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + 0.2);
+      activeOsc = o;
+      o.onended = function () { if (activeOsc === o) activeOsc = null; };
+    } catch (e) {}
+  }
+
+  function stopBeep() {
+    if (activeOsc) { try { activeOsc.stop(); } catch (e) {} activeOsc = null; }
+  }
+
+  function shake() {
+    if (save.opts.reduceMotion) return;
+    canvas.classList.remove("shake");
+    void canvas.offsetWidth;
+    canvas.classList.add("shake");
+  }
+
+  function stopShake() {
+    canvas.classList.remove("shake");
+  }
+
+  // ----- 한 판의 상태 (재시작 시 모두 초기화) -----
   var game;
 
   function newGame() {
     return {
-      status: "ready",       // ready | playing | won | lost
-      level: 0,              // 0 ~ 4 (화면에는 1 ~ 5단계로 표시)
-      lane: 1,               // 0, 1, 2
-      levelElapsed: 0,       // 현재 단계에서 흐른 시간
+      status: "ready",      // ready | playing | paused | won | lost
+      pausedBy: null,       // user | focus
+      level: 0,             // 0 ~ 4 (화면에는 1 ~ 5단계로 표시)
+      lane: 1,              // 0, 1, 2
+      levelElapsed: 0,
       spawnTimer: 0,
-      blocks: [],            // {lane, y}
+      blocks: [],           // {lane, y}
       last: 0
     };
   }
 
   function reset() {
+    stopShake();
     game = newGame();
     render();
   }
@@ -122,14 +249,47 @@
     msgEl.textContent = "1단계 시작! 블록을 피하세요.";
   }
 
-  function finish(result) {
-    game.status = result;
-    if (result === "won") msgEl.textContent = "성공! 5단계를 모두 버텼습니다. 다시 시작하려면 버튼 또는 Enter를 누르세요.";
-    if (result === "lost") msgEl.textContent = (game.level + 1) + "단계에서 실패! 블록에 닿았습니다. 다시 시작하려면 버튼 또는 Enter를 누르세요.";
+  function pause(by) {
+    if (game.status !== "playing") return;
+    game.status = "paused";
+    game.pausedBy = by;
+    msgEl.textContent = by === "focus"
+      ? "창을 벗어나 일시정지했습니다. 창으로 돌아온 뒤 재개를 누르세요."
+      : "일시정지했습니다. P 또는 재개 버튼을 누르세요.";
     render();
   }
 
-  // 조작 한 번 = 칸 한 번 이동 (한 번의 입력 이벤트당 한 번만 반영)
+  function resume() {
+    if (game.status !== "paused") return;
+    game.status = "playing";
+    game.pausedBy = null;
+    game.last = performance.now();   // 재개 시점을 새 기준 시각으로 삼아 멈춘 동안의 시간이 쌓이지 않게 함
+    msgEl.textContent = "재개했습니다.";
+    render();
+  }
+
+  function togglePause() {
+    if (game.status === "playing") pause("user");
+    else if (game.status === "paused") resume();
+  }
+
+  function finish(result) {
+    game.status = result;
+    if (result === "won") {
+      msgEl.textContent = "성공! 5단계를 모두 버텼습니다. 다시 시작하려면 버튼 또는 Enter를 누르세요.";
+      save.best.cleared = Math.max(save.best.cleared, LEVELS.length);
+    }
+    if (result === "lost") {
+      msgEl.textContent = (game.level + 1) + "단계에서 실패! 블록에 닿았습니다. 다시 시작하려면 버튼 또는 Enter를 누르세요.";
+      save.best.cleared = Math.max(save.best.cleared, game.level);
+      shake();   // 실패 이벤트: 흔들림 효과
+      beep();    // 실패 이벤트: 소리 효과
+    }
+    saveNow();
+    render();
+  }
+
+  // 조작 한 번 = 칸 한 번 이동. 일시정지 중이거나 진행 중이 아니면 입력을 쌓아 두지 않고 버립니다.
   function move(dir) {
     if (game.status !== "playing") return;
     var next = game.lane + dir;
@@ -154,8 +314,9 @@
     var cfg = LEVELS[game.level];
     game.levelElapsed += dt;
     game.spawnTimer += dt;
-    if (game.spawnTimer >= cfg.spawn) {
-      game.spawnTimer -= cfg.spawn;
+    var interval = cfg.spawn * SPAWN_SCALE;
+    if (game.spawnTimer >= interval) {
+      game.spawnTimer -= interval;
       spawn();
     }
     var playerY = H * PLAYER_Y_RATIO;
@@ -170,20 +331,18 @@
       if (b.y > H) game.blocks.splice(i, 1);
     }
     if (game.levelElapsed >= cfg.seconds) {
-      if (game.level + 1 >= LEVELS.length) {
-        finish("won");
-      } else {
-        levelUp();
-      }
+      if (game.level + 1 >= LEVELS.length) finish("won");
+      else levelUp();
     }
   }
 
   function render() {
-    ctx.fillStyle = "#0b1020";
-    ctx.fillRect(0, 0, W, H);
+    // 배경
+    if (IMG.bg) ctx.drawImage(IMG.bg, 0, 0, W, H);
+    else { ctx.fillStyle = "#c9d8ff"; ctx.fillRect(0, 0, W, H); }
 
-    // 칸 구분선
-    ctx.strokeStyle = "#263150";
+    // 칸 구분선 (은은하게)
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
     ctx.lineWidth = 2;
     for (var l = 1; l < LANES; l++) {
       ctx.beginPath();
@@ -192,23 +351,35 @@
       ctx.stroke();
     }
 
-    // 블록
-    ctx.fillStyle = "#ff6b6b";
+    // 블록 (히트 판정 크기는 그대로 laneW-20 x BLOCK_H)
     game.blocks.forEach(function (b) {
-      ctx.fillRect(b.lane * laneW + 10, b.y, laneW - 20, BLOCK_H);
+      var x = b.lane * laneW + 10, w = laneW - 20;
+      if (IMG.block) ctx.drawImage(IMG.block, x, b.y, w, BLOCK_H);
+      else { ctx.fillStyle = "#9d8bf0"; ctx.fillRect(x, b.y, w, BLOCK_H); }
     });
 
-    // 플레이어
+    // 플레이어: 발밑 그림자 + 고양이
     var px = game.lane * laneW + laneW / 2;
     var py = H * PLAYER_Y_RATIO;
-    ctx.fillStyle = "#5aa9ff";
-    ctx.fillRect(px - 26, py - 16, 52, 32);
+    ctx.fillStyle = "rgba(91,74,176,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(px, py + 18, 26, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (IMG.cat) ctx.drawImage(IMG.cat, px - 30, py - 40, 60, 54);
+    else { ctx.fillStyle = "#5aa9ff"; ctx.fillRect(px - 26, py - 16, 52, 32); }
+
+    // 현재 칸과 블록 위치를 캔버스 속성으로도 남김 (점검 스크립트가 읽는 값)
+    canvas.dataset.lane = String(game.lane);
+    canvas.dataset.status = game.status;
+    canvas.dataset.blocks = JSON.stringify(game.blocks.map(function (b) { return [b.lane, Math.round(b.y)]; }));
 
     // 상태 문구 (단계, 남은 시간)
     var cfg = LEVELS[game.level];
     var remain = Math.max(0, cfg.seconds - game.levelElapsed);
     stateEl.innerHTML = "상태: <strong>" + STATUS_LABEL[game.status] + "</strong> · 단계 <strong>" + (game.level + 1) + "/" + LEVELS.length + "</strong> · 남은 시간 <strong>" + remain.toFixed(1) + "</strong>초";
-    if (game.status === "ready") msgEl.textContent = msgEl.textContent || "시작 버튼을 누르거나 Enter를 누르세요.";
+    bestEl.innerHTML = "최고 기록: <strong>" + save.best.cleared + "/" + LEVELS.length + "</strong> 단계 클리어";
+    pauseBtn.textContent = game.status === "paused" ? "재개" : "일시정지";
+    if (game.status === "ready") msgEl.textContent = msgEl.textContent || "TAP TO START 버튼이나 Enter를 누르세요.";
   }
 
   function frame(now) {
@@ -216,9 +387,15 @@
       var dt = Math.min((now - game.last) / 1000, 0.05);
       game.last = now;
       update(dt);
-      render();
+      if (game.status === "playing") render();
     }
     requestAnimationFrame(frame);
+  }
+
+  function restartOrStart() {
+    reset();
+    start();
+    render();
   }
 
   // ----- 입력 -----
@@ -227,20 +404,47 @@
     var k = e.key;
     if (k === "ArrowLeft" || k === "a" || k === "A") { move(-1); e.preventDefault(); }
     else if (k === "ArrowRight" || k === "d" || k === "D") { move(1); e.preventDefault(); }
+    else if (k === "p" || k === "P") { togglePause(); e.preventDefault(); }
     else if (k === "Enter") { restartOrStart(); e.preventDefault(); }
   });
 
-  function restartOrStart() {
-    reset();
-    start();
-    render();
-  }
+  // 창 포커스 이탈·탭 숨김: 자동 일시정지 (시간이 흐르지 않음, 복귀 후 자동 재개하지 않음)
+  window.addEventListener("blur", function () { pause("focus"); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) pause("focus");
+  });
 
   document.getElementById("left").addEventListener("click", function () { move(-1); });
   document.getElementById("right").addEventListener("click", function () { move(1); });
-  document.getElementById("restart").addEventListener("click", restartOrStart);
+  pauseBtn.addEventListener("click", togglePause);
+  startBtn.addEventListener("click", restartOrStart);
 
-  reset();
+  muteEl.addEventListener("change", function () {
+    save.opts.mute = muteEl.checked;
+    if (muteEl.checked) stopBeep();
+    saveNow();
+  });
+  motionEl.addEventListener("change", function () {
+    save.opts.reduceMotion = motionEl.checked;
+    if (motionEl.checked) stopShake();   // 옵션을 켜면 진행 중인 흔들림도 즉시 멈춤
+    saveNow();
+  });
+  document.getElementById("reset-save").addEventListener("click", function () {
+    save = defaultSave();
+    saveNow();
+    muteEl.checked = save.opts.mute;
+    motionEl.checked = save.opts.reduceMotion;
+    msgEl.textContent = "저장 데이터를 초기화했습니다. 최고 기록과 설정이 기본값으로 돌아갔습니다.";
+    render();
+  });
+
+  // 읽은 값 중 잘못된 부분을 기본값으로 바꾼 상태를 저장소에도 다시 기록 (복구)
+  saveNow();
+  muteEl.checked = save.opts.mute;
+  motionEl.checked = save.opts.reduceMotion;
+
+  game = newGame();
+  render();
   requestAnimationFrame(frame);
   window.addEventListener("resize", render);
 })();
